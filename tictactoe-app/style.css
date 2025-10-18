@@ -1,0 +1,47 @@
+* { box-sizing: border-box; }
+:root {
+  --bg: #0f172a; /* slate-900 */
+  --panel: #111827; /* gray-900 */
+  --muted: #94a3b8; /* slate-400 */
+  --text: #e5e7eb; /* gray-200 */
+  --accent: #22d3ee; /* cyan-400 */
+  --accent-2: #a78bfa; /* violet-400 */
+  --win: #4ade80; /* green-400 */
+  --lose: #f87171; /* red-400 */
+}
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: radial-gradient(1000px 800px at 80% 10%, rgba(34, 211, 238, 0.15), transparent 60%),
+              radial-gradient(800px 600px at 10% 90%, rgba(167, 139, 250, 0.12), transparent 60%),
+              var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+}
+.container {
+  max-width: 720px;
+  margin: 48px auto;
+  padding: 24px;
+}
+ h1 { text-align: center; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 24px; }
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.status { color: var(--muted); font-weight: 600; }
+.btn {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border: none; color: #00111a; font-weight: 800; padding: 10px 16px; border-radius: 10px; cursor: pointer;
+  box-shadow: 0 10px 24px rgba(34, 211, 238, 0.25), 0 4px 10px rgba(167, 139, 250, 0.15);
+}
+.btn:active { transform: translateY(1px); }
+.board {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(480px, 90vw); margin: 24px auto; aspect-ratio: 1/1;
+}
+.cell {
+  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.15));
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 16px; font-size: clamp(40px, 12vw, 72px); font-weight: 800; color: #e2e8f0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; user-select: none; transition: transform .05s ease-in-out, background .2s ease;
+}
+.cell:hover { background: rgba(255,255,255,0.08); }
+.cell.win { background: rgba(74, 222, 128, 0.2); border-color: rgba(74, 222, 128, 0.5); }
+.cell.disabled { cursor: not-allowed; opacity: .6; }
+.footer { text-align: center; color: var(--muted); margin-top: 16px; font-size: 14px; }
