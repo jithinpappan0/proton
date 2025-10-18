@@ -7,7 +7,7 @@ set -euo pipefail
 : "${KEY_NAME:=ttt-key-$(date +%s)}"
 : "${SECURITY_GROUP_NAME:=ttt-sg-$(date +%s)}"
 : "${TAG_NAME:=tictactoe-web}"
-: "${USER_DATA_FILE:=/workspace/aws/user-data.sh}"
+: "${USER_DATA_FILE:=/workspace/aws/user-data-k3s.sh}"
 
 # Validate dependencies and credentials
 if ! command -v aws >/dev/null 2>&1; then
@@ -39,12 +39,18 @@ SG_ID=$(aws ec2 create-security-group \
 
 echo "Created security group: $SG_ID"
 
-# Authorize inbound HTTP (80) and SSH (22)
+# Determine application port based on user-data flavor (k3s uses NodePort 30080)
+APP_PORT=80
+if [[ "$USER_DATA_FILE" == *"user-data-k3s.sh"* ]]; then
+  APP_PORT=30080
+fi
+
+# Authorize inbound APP_PORT and SSH (22)
 aws ec2 authorize-security-group-ingress --region "$AWS_REGION" --group-id "$SG_ID" --ip-permissions \
-  IpProtocol=tcp,FromPort=80,ToPort=80,IpRanges='[{CidrIp=0.0.0.0/0,Description="HTTP"}]' \
+  IpProtocol=tcp,FromPort=$APP_PORT,ToPort=$APP_PORT,IpRanges='[{CidrIp=0.0.0.0/0,Description="App"}]' \
   IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges='[{CidrIp=0.0.0.0/0,Description="SSH"}]'
 
-echo "Authorized inbound ports 80 and 22 on $SG_ID"
+echo "Authorized inbound ports $APP_PORT and 22 on $SG_ID"
 
 # Create key pair and save locally (~/.ssh)
 mkdir -p "$HOME/.ssh"
@@ -73,19 +79,18 @@ fi
 echo "Using AMI: $AMI_ID"
 
 # Launch instance
-RUN_OUTPUT=$(aws ec2 run-instances --region "$AWS_REGION" \
+INSTANCE_ID=$(aws ec2 run-instances --region "$AWS_REGION" \
   --image-id "$AMI_ID" \
   --instance-type "$INSTANCE_TYPE" \
   --key-name "$KEY_NAME" \
   --security-group-ids "$SG_ID" \
   --user-data "file://${USER_DATA_FILE}" \
   --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=${TAG_NAME}}]" \
-  --count 1)
+  --count 1 \
+  --query 'Instances[0].InstanceId' --output text)
 
-INSTANCE_ID=$(jq -r '.Instances[0].InstanceId' <<<"$RUN_OUTPUT")
-if [[ -z "$INSTANCE_ID" || "$INSTANCE_ID" == "null" ]]; then
-  echo "$RUN_OUTPUT" >&2
-  echo "Error: Failed to parse InstanceId from run-instances output" >&2
+if [[ -z "$INSTANCE_ID" || "$INSTANCE_ID" == "None" ]]; then
+  echo "Error: Failed to obtain InstanceId from run-instances" >&2
   exit 1
 fi
 
@@ -98,9 +103,9 @@ echo "Instance is healthy. Fetching public IP..."
 PUBLIC_IP=$(aws ec2 describe-instances --region "$AWS_REGION" --instance-ids "$INSTANCE_ID" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
 
 # Output endpoint
-echo "APP_ENDPOINT=http://${PUBLIC_IP}:80"
+echo "APP_ENDPOINT=http://${PUBLIC_IP}:${APP_PORT}"
 
 # Optional: quick check
 if command -v curl >/dev/null 2>&1; then
-  echo "HTTP_CHECK=$(curl -s -o /dev/null -w '%{http_code}' "http://${PUBLIC_IP}")"
+  echo "HTTP_CHECK=$(curl -s -o /dev/null -w '%{http_code}' "http://${PUBLIC_IP}:${APP_PORT}")"
 fi
